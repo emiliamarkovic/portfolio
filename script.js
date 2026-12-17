@@ -12,7 +12,7 @@
 
 const profile = {
   name: "Emilia Markovic",
-  tagline: "Computing student",
+  tagline: "Computing student - Software Design specialization",
   bio: [
     "Hi! I'm Emilia Markovic, a third-year computing student at Queen's University.",
     "I'm really interested in the intersection of tech and biology and the future of biotech, as well as developing software that makes a real impact! I'm looking for a 12-16 month long internship, beginning May 2027.",
@@ -207,6 +207,7 @@ function openWindow(key, build) {
   });
   closeBtn.addEventListener("click", () => closeWindow(key));
   makeDraggable(win, titleBar);
+  makeResizable(win);
 
   if (isSmallScreen()) win.classList.add("maximized");
   focusWindow(key);
@@ -261,6 +262,70 @@ function makeDraggable(win, handle) {
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
+  });
+}
+
+/**
+ * Let a window be resized from any edge or corner (like real Windows).
+ * We add 8 thin invisible "handles" around the window. Dragging one changes
+ * the window's width/height, and for the top/left handles its position too.
+ */
+const MIN_WIN_W = 240;
+const MIN_WIN_H = 140;
+
+function makeResizable(win) {
+  ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach((dir) => {
+    const handle = document.createElement("div");
+    handle.className = "resize-handle " + dir;
+    win.appendChild(handle);
+
+    handle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+
+      // Remember where the window and the mouse were when the drag started.
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startLeft = win.offsetLeft;
+      const startTop = win.offsetTop;
+      const startW = win.offsetWidth;
+      const startH = win.offsetHeight;
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        let left = startLeft;
+        let top = startTop;
+        let width = startW;
+        let height = startH;
+
+        // East / south: the right and bottom edges move; left and top stay put.
+        if (dir.includes("e")) width = clamp(startW + dx, MIN_WIN_W, desktop.clientWidth - startLeft);
+        if (dir.includes("s")) height = clamp(startH + dy, MIN_WIN_H, desktop.clientHeight - startTop);
+        // West / north: the left and top edges move, so the position changes too.
+        if (dir.includes("w")) {
+          width = clamp(startW - dx, MIN_WIN_W, startLeft + startW);
+          left = startLeft + startW - width;
+        }
+        if (dir.includes("n")) {
+          height = clamp(startH - dy, MIN_WIN_H, startTop + startH);
+          top = startTop + startH - height;
+        }
+
+        win.style.left = left + "px";
+        win.style.top = top + "px";
+        win.style.width = width + "px";
+        win.style.height = height + "px";
+      };
+      const onUp = () => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+      };
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    });
   });
 }
 
